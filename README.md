@@ -1,58 +1,101 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# BUJIC Cargas
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Herramienta interna del **Buró Jurídico Integral de Cobranza (BUJIC)** para:
 
-## About Laravel
+- **Cargar carteras** (archivos TXT) a la base de datos compartida con el CRM.
+- **Consultar al deudor** desde un CRM, con permisos por gestor y por columna.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Hecho con Laravel 13 y PHP 8.3 o superior, sobre MariaDB/MySQL.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Funciones
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+**Cargas**
+- **GENERAL** (26 columnas): modo *Reemplazar* (se arma una tabla aparte y se intercambia de forma atómica) y modo *Agregar*.
+- **RAC** (23 columnas): cada subcartera se identifica por `agen_asig`.
+  - *Modo limpio*: reemplaza solo las subcarteras que vienen en el archivo.
+  - *Modo admin*: reemplaza toda la tabla.
+- Vista previa y validación antes de cargar, respaldo de la versión anterior con botón de **restaurar**, y cancelación de cargas en curso.
+- Las cargas corren en segundo plano con un worker de colas.
+- Botón para **sanitizar** la tabla de cada cartera (`SanitizarTabla`).
 
-## Learning Laravel
+**CRM**
+- Búsqueda por subcrédito o por nombre, ficha en tarjetas e historial de comentarios.
+- **Permisos por gestor y por cartera**, columna por columna.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+**Administración**
+- **Procesos**: cargas en curso, cola y trabajos fallidos.
+- **Logs**: historial de cargas.
+- **Sesiones**: registro de accesos (correo, hora, IP, intentos fallidos).
+- **Asistencia**: primera y última gestión por usuario y día, con descarga a Excel.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Roles
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+| Rol | Puede |
+|---|---|
+| `admin` | Todo, incluida la gestión de usuarios |
+| `sistemas` | Cargas, procesos, logs, sesiones y asistencia |
+| `gestor` | Solo el CRM, según sus permisos |
 
-## Agentic Development
+## Instalación
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Requisitos: PHP 8.3+ (extensiones `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `ctype`, `xml`) y Composer.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone <URL-del-repositorio>
+cd <carpeta>
+composer install
+cp .env.example .env      # en Windows: copy .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Completa el `.env` con los datos de la base (ver la siguiente sección) y limpia la caché:
 
-## Contributing
+```bash
+php artisan config:clear
+php artisan route:clear
+php artisan view:clear
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Inicio en Windows: `iniciar.bat` (abre el servidor y el worker). Para cerrarlos: `detener.bat`.
+En otros sistemas: `php artisan serve` y, en otra terminal, `php artisan queue:work --timeout=3600 --tries=1`.
 
-## Code of Conduct
+## Configuración (`.env`)
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+El archivo `.env.example` trae todas las variables sin valores. Las principales:
 
-## Security Vulnerabilities
+| Variable | Para qué sirve |
+|---|---|
+| `DB_*` | Base principal de la app (usuarios, cola, historial, comentarios) |
+| `DB_HOSTING_*` | Conexión `hosting` (nube) |
+| `DB_LOCAL_*` | Conexión `local` (pruebas) |
+| `CRM_CARTERA_CONEXION` | De qué conexión lee el CRM (`local` o `hosting`) |
+| `CARGA_GENERAL_CONEXIONES` | Dónde se aplican las cargas GENERAL (la primera es la principal; se pueden poner varias: `local,hosting`) |
+| `CARGA_RAC_CONEXIONES` | Dónde se aplican las cargas RAC (igual que la anterior) |
+| `CARGA_GENERAL_TABLA` / `CARGA_RAC_TABLA` | Opcional: cargar en una tabla de prueba |
+| `SESSION_LIFETIME` | Minutos de inactividad antes de cerrar sesión (60 recomendado) |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Reglas importantes
 
-## License
+- **Nunca** subas el `.env` ni volcados `.sql` al repositorio: contienen contraseñas y datos reales de deudores.
+- **No ejecutes** `migrate:fresh` ni `migrate:reset`: borran la base. Para crear tablas faltantes usa solo `php artisan migrate`.
+- **Un solo worker a la vez.** Los trabajos de carga viven en la tabla `jobs` de la base compartida y el archivo existe solo en la máquina de quien lo subió. Quien no haga cargas, que inicie solo `php artisan serve`.
+- La base en la nube solo acepta conexiones de IPs autorizadas (cPanel → MySQL remoto).
+- Las contraseñas de usuarios las cambian `sistemas` o `admin` desde **Usuarios**.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Pantallas principales
+
+| Ruta | Descripción |
+|---|---|
+| `/login` | Inicio de sesión |
+| `/sistemas/cargas/general` | Carga GENERAL |
+| `/sistemas/cargas/rac` | Carga RAC |
+| `/crm/{cartera}` | Consulta de deudores (`general`, `rac`) |
+| `/crm/accesos` | Permisos por gestor |
+| `/admin/procesos`, `/admin/logs`, `/admin/sesiones`, `/admin/asistencia` | Control y auditoría |
+
+## Pendientes
+
+- Carga de BBVA.
+- Reglas de negocio de RAC y del CRM.
+- Despliegue en un servidor fijo con el worker siempre encendido.
+- Usuario de base con permisos mínimos y conexión cifrada.
