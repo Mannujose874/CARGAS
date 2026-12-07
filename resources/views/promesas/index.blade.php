@@ -40,6 +40,23 @@
   .prom-aviso { background:#fff7e0; border:1px solid #f0d48a; padding:8px 14px; border-radius:8px; margin-bottom:10px; font-size:13px; }
   .prom-error { background:#fdecea; color:#8a1c1c; border:1px solid #f5c2c0; padding:10px 14px; border-radius:8px; margin-top:14px; font-size:14px; }
   .prom-vacio { padding:30px; text-align:center; color:var(--p-gris); }
+
+  /* Tabla cruzada gestor x fecha */
+  .prom-matriz { margin-bottom:16px; max-height:none; }
+  .prom-matriz table { font-size:14px; }
+  .prom-matriz th { background:#fff; color:#1d2733; text-transform:none; letter-spacing:0; font-size:14px; font-weight:600;
+                    padding:14px 14px; border-bottom:2px solid var(--p-azul); position:static; }
+  .prom-matriz th.prom-ger, .prom-matriz td.prom-ger { text-align:left; border-right:2px solid var(--p-azul); white-space:nowrap;
+                    position:sticky; left:0; z-index:1; }
+  .prom-matriz td { padding:10px 14px; border-top:0; }
+  .prom-matriz tbody tr:nth-child(odd) td { background:#f2f2f2; }
+  .prom-matriz tbody tr:nth-child(even) td { background:#fff; }
+  .prom-matriz tbody tr:hover td { background:#e8eef5; }
+  .prom-matriz td.prom-tot, .prom-matriz th.prom-tot { font-weight:700; border-left:1px solid var(--p-borde); }
+  .prom-matriz tfoot td { font-weight:700; border-top:1px solid var(--p-borde); background:#fff; padding:12px 14px; }
+  .prom-matriz th i { font-style:normal; color:var(--p-azul); margin-left:4px; font-size:12px; }
+  .prom-det { margin-top:4px; }
+  .prom-det summary { cursor:pointer; font-weight:600; color:var(--p-azul); padding:8px 2px; }
 </style>
 
 <div class="prom">
@@ -97,65 +114,89 @@
     <div class="prom-kpi"><span>Gestores</span><b>{{ count($porGestor) }}</b></div>
   </div>
 
-  @if ($recortado)
-    <div class="prom-aviso">Se muestran las primeras {{ number_format($max) }} de {{ number_format($total) }} promesas. El Excel trae todas.</div>
-  @endif
-
-  <div class="prom-grid">
-    <div class="prom-caja">
-      <h3>Por gestor</h3>
-      @if (count($porGestor))
-        <table>
-          <thead><tr><th>Gestor</th><th class="prom-num">#</th><th class="prom-num">Monto</th></tr></thead>
-          <tbody>
-            @foreach ($porGestor as $g => $d)
-              <tr>
-                <td>{{ $g }}</td>
-                <td class="prom-num">{{ $d['n'] }}</td>
-                <td class="prom-num">${{ number_format($d['monto'], 2) }}</td>
-              </tr>
+  {{-- ============ Tabla cruzada: gestor x fecha de promesa ============ --}}
+  <div class="prom-caja prom-matriz">
+    @if (count($matriz['gestores']))
+      <table id="prom-m">
+        <thead>
+          <tr>
+            <th class="prom-ger">Gestor <i></i></th>
+            @foreach ($matriz['fechas'] as $fe)
+              <th class="prom-num">{{ $fe['txt'] }} <i></i></th>
             @endforeach
-          </tbody>
-        </table>
-      @else
-        <div class="prom-vacio">Sin datos</div>
-      @endif
-    </div>
-
-    <div class="prom-caja">
-      @if (count($filas))
-        <table id="prom-t">
-          <thead>
+            <th class="prom-num prom-tot">Total <i></i></th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach ($matriz['gestores'] as $g => $dias)
             <tr>
-              <th>Subcrédito</th><th>Tienda</th><th>Contrato</th><th>Contrato paq.</th><th>Cliente</th>
-              <th>Teléfono</th><th>Código</th><th>Gestor</th><th>Fecha gestión</th><th>Fecha promesa</th>
-              <th class="prom-num">Monto</th><th>Comentario</th>
+              <td class="prom-ger">{{ $g }}</td>
+              @foreach ($matriz['fechas'] as $fe)
+                @php $v = $dias[$fe['iso']] ?? null; @endphp
+                <td class="prom-num" data-v="{{ $v ?? 0 }}">{{ $v !== null ? '$' . number_format($v, 0) : '' }}</td>
+              @endforeach
+              <td class="prom-num prom-tot" data-v="{{ $matriz['totGestor'][$g] }}">${{ number_format($matriz['totGestor'][$g], 0) }}</td>
             </tr>
-          </thead>
-          <tbody>
-            @foreach ($filas as $r)
-              <tr>
-                <td>{{ $r->num_sub }}</td>
-                <td>{{ $r->tienda }}</td>
-                <td>{{ $r->num_cont }}</td>
-                <td>{{ $r->num_cont_paq }}</td>
-                <td>{{ $r->nom_deu }}</td>
-                <td>{{ $r->tel_cont }}</td>
-                <td><span class="prom-tag {{ $r->cod_res }}">{{ $r->cod_res }}</span></td>
-                <td>{{ $r->nom_agen }}</td>
-                <td style="white-space:nowrap">{{ $r->fech_reg }}</td>
-                <td style="white-space:nowrap">{{ \Illuminate\Support\Str::limit((string) $r->fech_prom, 10, '') }}</td>
-                <td class="prom-num" data-v="{{ $r->monto_prom }}">${{ number_format((float) $r->monto_prom, 2) }}</td>
-                <td class="prom-com" title="{{ $r->com_gest }}">{{ $r->com_gest }}</td>
-              </tr>
+          @endforeach
+        </tbody>
+        <tfoot>
+          <tr>
+            <td class="prom-ger">Total</td>
+            @foreach ($matriz['fechas'] as $fe)
+              @php $t = $matriz['totFecha'][$fe['iso']] ?? null; @endphp
+              <td class="prom-num">{{ $t !== null ? '$' . number_format($t, 0) : '' }}</td>
             @endforeach
-          </tbody>
-        </table>
-      @else
-        <div class="prom-vacio">No hay promesas con esos filtros.</div>
-      @endif
-    </div>
+            <td class="prom-num prom-tot">${{ number_format($matriz['total'], 0) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    @else
+      <div class="prom-vacio">No hay promesas con esos filtros.</div>
+    @endif
   </div>
+
+  {{-- ============ Detalle (colapsado para no alargar la página) ============ --}}
+  @if (count($filas))
+    <details class="prom-det">
+      <summary>Ver detalle de las {{ number_format($total) }} promesas</summary>
+      @if ($recortado)
+        <div class="prom-aviso">Se muestran las primeras {{ number_format($max) }} de {{ number_format($total) }} promesas. El Excel trae todas.</div>
+      @endif
+    <div class="prom-caja">
+    @if (count($filas))
+      <table id="prom-t">
+        <thead>
+          <tr>
+            <th>Subcrédito</th><th>Tienda</th><th>Contrato</th><th>Contrato paq.</th><th>Cliente</th>
+            <th>Teléfono</th><th>Código</th><th>Gestor</th><th>Fecha gestión</th><th>Fecha promesa</th>
+            <th class="prom-num">Monto</th><th>Comentario</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach ($filas as $r)
+            <tr>
+              <td>{{ $r->num_sub }}</td>
+              <td>{{ $r->tienda }}</td>
+              <td>{{ $r->num_cont }}</td>
+              <td>{{ $r->num_cont_paq }}</td>
+              <td>{{ $r->nom_deu }}</td>
+              <td>{{ $r->tel_cont }}</td>
+              <td><span class="prom-tag {{ $r->cod_res }}">{{ $r->cod_res }}</span></td>
+              <td>{{ $r->nom_agen }}</td>
+              <td style="white-space:nowrap">{{ $r->fech_reg }}</td>
+              <td style="white-space:nowrap">{{ \Illuminate\Support\Str::limit((string) $r->fech_prom, 10, '') }}</td>
+              <td class="prom-num" data-v="{{ $r->monto_prom }}">${{ number_format((float) $r->monto_prom, 2) }}</td>
+              <td class="prom-com" title="{{ $r->com_gest }}">{{ $r->com_gest }}</td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    @else
+      <div class="prom-vacio">No hay promesas con esos filtros.</div>
+    @endif
+  </div>
+    </details>
+  @endif
 </div>
 
 <script>
@@ -173,6 +214,30 @@
       form.hasta.value = iso(h);
       form.submit();
     }));
+    // Tabla cruzada: ordenar por cualquier columna (el renglón Total queda fijo)
+    const tm = document.getElementById('prom-m');
+    if (tm) {
+      const ths = [...tm.tHead.rows[0].cells];
+      const marcar = (activo, asc) => ths.forEach(t => {
+        t.querySelector('i').textContent = (t === activo) ? (asc ? '↑' : '↓') : '↕';
+      });
+      ths.forEach((th, i) => {
+        let asc = true;
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', () => {
+          const tb = tm.tBodies[0];
+          const val = c => c.dataset.v ?? c.innerText.trim();
+          [...tb.rows].sort((a, b) => {
+            const x = val(a.cells[i]), y = val(b.cells[i]);
+            return (isNaN(x) || isNaN(y) ? String(x).localeCompare(String(y), 'es') : x - y) * (asc ? 1 : -1);
+          }).forEach(r => tb.appendChild(r));
+          marcar(th, asc);
+          asc = !asc;
+        });
+      });
+      marcar(ths[0], true);
+    }
+
     // Ordenar al hacer clic en el encabezado
     document.querySelectorAll('#prom-t th').forEach((th, i) => {
       let asc = true;

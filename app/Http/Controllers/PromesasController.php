@@ -39,6 +39,7 @@ class PromesasController extends Controller
         uasort($porGestor, fn ($a, $b) => $b['monto'] <=> $a['monto']);
 
         $montoTotal = array_sum(array_map(fn ($r) => (float) $r->monto_prom, $filas));
+        $matriz = $this->matriz($filas, $f);
 
         return view('promesas.index', [
             'f'          => $f,
@@ -50,6 +51,7 @@ class PromesasController extends Controller
             'montoTotal' => $montoTotal,
             'promedio'   => $filas ? $montoTotal / count($filas) : 0,
             'porGestor'  => $porGestor,
+            'matriz'     => $matriz,
             'carteras'   => $this->carteras(),
             'TODAS'      => self::TODAS,
         ]);
@@ -76,6 +78,62 @@ class PromesasController extends Controller
     }
 
     /* ───────────────────────── auxiliares ───────────────────────── */
+
+    /**
+     * Tabla cruzada: un renglón por gestor, una columna por día de promesa,
+     * con la suma del monto prometido y totales por renglón y por columna.
+     */
+    private function matriz(array $filas, array $f): array
+    {
+        $celdas = [];      // [gestor][fecha] => monto
+        $totGestor = [];
+        $totFecha = [];
+        $total = 0.0;
+
+        foreach ($filas as $r) {
+            $g = trim((string) $r->nom_agen) !== '' ? (string) $r->nom_agen : '(sin gestor)';
+            $d = substr((string) $r->fech_prom, 0, 10);
+            $m = (float) $r->monto_prom;
+
+            $celdas[$g][$d] = ($celdas[$g][$d] ?? 0) + $m;
+            $totGestor[$g] = ($totGestor[$g] ?? 0) + $m;
+            $totFecha[$d] = ($totFecha[$d] ?? 0) + $m;
+            $total += $m;
+        }
+
+        // Columnas: todos los días del rango; si el rango es muy largo, solo los días con datos.
+        $dias = [];
+        try {
+            $ini = new \DateTimeImmutable($f['desde']);
+            $fin = new \DateTimeImmutable($f['hasta']);
+            if ($ini->diff($fin)->days <= 45) {
+                for ($x = $ini; $x <= $fin; $x = $x->modify('+1 day')) {
+                    $dias[] = $x->format('Y-m-d');
+                }
+            }
+        } catch (\Throwable $e) {
+            $dias = [];
+        }
+        if (!$dias) {
+            $dias = array_keys($totFecha);
+            sort($dias);
+        }
+
+        $fechas = array_map(fn ($d) => [
+            'iso' => $d,
+            'txt' => substr($d, 8, 2) . '/' . substr($d, 5, 2) . '/' . substr($d, 0, 4),
+        ], $dias);
+
+        ksort($celdas, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return [
+            'fechas'    => $fechas,
+            'gestores'  => $celdas,
+            'totGestor' => $totGestor,
+            'totFecha'  => $totFecha,
+            'total'     => $total,
+        ];
+    }
 
     private function filtros(Request $request): array
     {

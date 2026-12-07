@@ -7,6 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <title>@yield('title', 'BUJIC Cobranza')</title>
 
     <script>
@@ -349,7 +350,8 @@
 
     <aside class="crm-sidebar">
 
-        <a href="{{ route('crm.index', 'general') }}" class="crm-logo">
+        <a href="{{ route('crm.index', 'general') }}" class="crm-logo" style="gap:10px">
+            <img src="{{ asset('logo.png') }}" alt="BUJIC" style="width:36px;height:36px;border-radius:50%">
             BUJIC <span>Cobranza</span>
         </a>
 

@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <title>BUJIC Cobranza · Iniciar sesión</title>
 
     <style>
@@ -184,15 +185,7 @@
     {{-- ===== MARCA ===== --}}
     <section class="marca" aria-label="BUJIC Cobranza">
 
-        <svg class="escudo" viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3.5"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M32 6 L54 14 V30 C54 44 44 54 32 58 C20 54 10 44 10 30 V14 Z"/>
-            <path d="M32 18 V44"/>
-            <path d="M22 24 H42"/>
-            <path d="M22 24 L17 34 H27 Z"/>
-            <path d="M42 24 L37 34 H47 Z"/>
-            <path d="M26 44 H38"/>
-        </svg>
+        <img class="escudo" src="{{ asset('logo.png') }}" alt="BUJIC" style="width:112px;height:112px;padding:0;border-radius:50%;background:none;border:0;box-shadow:0 4px 18px rgba(0,0,0,.35)">
 
         <div class="marca-nombre">BUJIC <span>Cobranza</span></div>
         <div class="marca-razon">Buró Jurídico Integral de Cobranza</div>

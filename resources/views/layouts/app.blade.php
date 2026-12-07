@@ -9,6 +9,7 @@
 
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <title>
         @yield('title', 'Sistema BUJIC')
     </title>
@@ -385,7 +386,7 @@
                     @else
                         {{ route('crm.index', 'general') }}
                             @endif"
-                            class="logo">Cargas al BUJIC<span>.</span>
+                            class="logo" style="display:flex;align-items:center;gap:10px"><img src="{{ asset('logo.png') }}" alt="BUJIC" style="width:38px;height:38px;border-radius:50%">Cargas al BUJIC<span>.</span>
             </a>
 
         </div>
